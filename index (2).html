@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>С 8 марта! 💐</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(145deg, #fce4e8 0%, #f8d7e3 100%);
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden; /* чтобы холст не создавал прокрутку */
+        }
+
+        /* Карточка-открытка */
+        .greeting-card {
+            max-width: 550px;
+            width: 90%;
+            background: rgba(255, 250, 245, 0.75);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 48px 48px 48px 48px;
+            box-shadow: 0 25px 45px -12px rgba(199, 120, 138, 0.4),
+                        0 8px 18px rgba(255, 255, 255, 0.6) inset;
+            padding: 2.5rem 2rem;
+            text-align: center;
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            transition: transform 0.2s ease;
+            z-index: 2; /* контент под canvas, но canvas кликабельно прозрачен */
+            pointer-events: auto; /* чтобы кнопка была активна */
+        }
+
+        .greeting-card:hover {
+            transform: scale(1.01);
+        }
+
+        h1 {
+            font-size: 3.2rem;
+            font-weight: 600;
+            color: #6d3b5e;
+            text-shadow: 2px 2px 0 #fce4f0, 4px 4px 0 rgba(255, 200, 220, 0.7);
+            letter-spacing: 1px;
+            margin-bottom: 0.75rem;
+            line-height: 1.2;
+        }
+
+        .subtitle {
+            font-size: 1.5rem;
+            color: #a0527a;
+            margin-bottom: 1.5rem;
+            font-weight: 300;
+            background: rgba(255, 240, 245, 0.5);
+            display: inline-block;
+            padding: 0.3rem 2rem;
+            border-radius: 60px;
+            backdrop-filter: blur(4px);
+            border: 1px solid #ffc0cb;
+        }
+
+        .verse {
+            font-size: 1.2rem;
+            color: #4e2b3c;
+            margin: 2rem 0 2rem 0;
+            font-style: italic;
+            background: rgba(255, 255, 255, 0.5);
+            padding: 1rem 1.5rem;
+            border-radius: 32px;
+            line-height: 1.6;
+            box-shadow: 0 4px 8px rgba(255, 220, 240, 0.6);
+        }
+
+        button {
+            background: #c96b8b;
+            border: none;
+            color: white;
+            font-size: 1.6rem;
+            font-weight: 500;
+            padding: 1rem 2.8rem;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #7f4a62, 0 12px 24px rgba(190, 90, 120, 0.4);
+            transition: all 0.1s ease-out;
+            border: 2px solid #ffd9e6;
+            letter-spacing: 1px;
+            margin-top: 1rem;
+        }
+
+        button:hover {
+            background: #da7b9c;
+            transform: translateY(-3px);
+            box-shadow: 0 9px 0 #7f4a62, 0 18px 28px rgba(190, 90, 120, 0.5);
+        }
+
+        button:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #7f4a62, 0 10px 20px rgba(190, 90, 120, 0.3);
+        }
+
+        /* Холст для падающих цветов */
+        #flowerCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            pointer-events: none;  /* клики проходят сквозь к кнопке */
+            z-index: 10;            /* выше карточки, но не блокирует взаимодействие */
+        }
+
+        /* маленькая подпись */
+        .footer-note {
+            margin-top: 2rem;
+            font-size: 0.9rem;
+            color: #a86b82;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="greeting-card">
+        <h1>С 8 марта!</h1>
+        <div class="subtitle">🌸🌷💐</div>
+        <div class="verse">
+            Пусть этот день, как нежный сад,<br>
+            Подарит счастье и тепло,<br>
+            И тысячи цветов летят,<br>
+            Чтоб на душе было светло!
+        </div>
+        <button id="startFlowers">🌺 Запустить цветопад 🌺</button>
+        <div class="footer-note">нажми на кнопку — будет море цветов</div>
+    </div>
+
+    <canvas id="flowerCanvas"></canvas>
+
+    <script>
+        (function() {
+            // ---- настройки -------------------------------------------------
+            const canvas = document.getElementById('flowerCanvas');
+            const ctx = canvas.getContext('2d');
+            const startBtn = document.getElementById('startFlowers');
+
+            // Массив с эмодзи-цветами (можно добавить ещё)
+            const flowerEmojis = ['🌸', '🌼', '🌹', '🌷', '💐', '🌺', '🌻', '🌞', '🌸', '🌿', '🌱', '🌸', '💮', '🏵️'];
+
+            // Состояние анимации
+            let active = false;             // включён ли цветопад
+            let animationFrame = null;       // id requestAnimationFrame
+            let flowers = [];                // массив частиц
+            let canvasWidth = window.innerWidth;
+            let canvasHeight = window.innerHeight;
+
+            // ---- инициализация размеров canvas -----------------------------
+            function resizeCanvas() {
+                canvasWidth = window.innerWidth;
+                canvasHeight = window.innerHeight;
+                canvas.width = canvasWidth;
+                canvas.height = canvasHeight;
+            }
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            // ---- добавление одного цветка ----------------------------------
+            function addFlower() {
+                // размер от 20 до 48 px
+                const size = 20 + Math.floor(Math.random() * 28);
+                // скорость от 0.7 до 2.8 (немного вариаций)
+                const speed = 0.7 + Math.random() * 2.1;
+                // случайный эмодзи
+                const emoji = flowerEmojis[Math.floor(Math.random() * flowerEmojis.length)];
+                // начальная позиция x — случайно от 0 до ширины
+                const x = Math.random() * canvasWidth;
+                // стартуем чуть выше экрана, чтобы не появлялись резко
+                const y = -size - Math.random() * 20;
+
+                flowers.push({
+                    emoji: emoji,
+                    size: size,
+                    speed: speed,
+                    x: x,
+                    y: y,
+                });
+            }
+
+            // ---- сразу добавим несколько цветов при активации -------------
+            function addInitialFlowers(count = 15) {
+                for (let i = 0; i < count; i++) {
+                    addFlower();
+                }
+            }
+
+            // ---- обновление и отрисовка кадра -----------------------------
+            function drawFlowers() {
+                // если цветопад выключен и цветов нет, просто очищаем и не запрашиваем новый кадр
+                if (!active && flowers.length === 0) {
+                    if (animationFrame) {
+                        cancelAnimationFrame(animationFrame);
+                        animationFrame = null;
+                    }
+                    ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+                    return;
+                }
+
+                // очищаем холст (делаем полностью прозрачным)
+                ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+                // 1. двигаем цветы вниз и удаляем вышедшие за нижний край
+                for (let i = flowers.length - 1; i >= 0; i--) {
+                    const f = flowers[i];
+                    f.y += f.speed;
+
+                    // удаляем, если ушли далеко вниз (плюс запас)
+                    if (f.y > canvasHeight + f.size * 2) {
+                        flowers.splice(i, 1);
+                    }
+                }
+
+                // 2. если активный режим — добавляем новые цветы (2–3 за кадр, чтобы было красиво)
+                if (active) {
+                    const newFlowersCount = 1 + Math.floor(Math.random() * 3); // от 1 до 3
+                    for (let i = 0; i < newFlowersCount; i++) {
+                        addFlower();
+                    }
+                }
+
+                // 3. рисуем все цветы
+                for (let f of flowers) {
+                    ctx.font = `${f.size}px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', 'Roboto', sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    // легкая тень для объема
+                    ctx.shadowColor = 'rgba(150, 80, 100, 0.4)';
+                    ctx.shadowBlur = 8;
+                    ctx.shadowOffsetX = 2;
+                    ctx.shadowOffsetY = 2;
+                    ctx.fillText(f.emoji, f.x, f.y);
+                }
+                // сбрасываем тень для следующего кадра
+                ctx.shadowColor = 'transparent';
+
+                // 4. запрашиваем следующий кадр
+                animationFrame = requestAnimationFrame(drawFlowers);
+            }
+
+            // ---- запуск анимации (если ещё не запущена) -------------------
+            function startFlowerFall() {
+                if (!active) {
+                    active = true;
+                    // подкинем сразу пару десятков цветов для старта
+                    addInitialFlowers(25);
+                    // если цикл ещё не запущен, запускаем
+                    if (!animationFrame) {
+                        animationFrame = requestAnimationFrame(drawFlowers);
+                    }
+                } else {
+                    // если уже активно — просто добавим ещё цветов (как дополнительная волна)
+                    addInitialFlowers(12);
+                }
+            }
+
+            // ---- обработчик клика на кнопку -------------------------------
+            startBtn.addEventListener('click', startFlowerFall);
+
+            // ---- опционально: если пользователь хочет ещё цветов, можно повторно жать ---
+            // ---- небольшой бонус: чтобы при первом появлении не было пустого холста, 
+            // ---- пока ничего не падает, но это нормально.
+
+            // ---- также на случай очень быстрого ресайза подчищаем массив от невидимых? 
+            // ---- можно не трогать, они сами удалятся.
+        })();
+    </script>
+</body>
+</html>
